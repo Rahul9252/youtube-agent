@@ -13,8 +13,8 @@ class Telegram:
         self.chat_id = str(env("TELEGRAM_CHAT_ID"))
         self.api = f"https://api.telegram.org/bot{self.token}"
 
-    def _call(self, method: str, files=None, timeout=120, **data):
-        r = requests.post(f"{self.api}/{method}", data=data, files=files, timeout=timeout)
+    def _call(self, method: str, files=None, http_timeout=120, **data):
+        r = requests.post(f"{self.api}/{method}", data=data, files=files, timeout=http_timeout)
         r.raise_for_status()
         return r.json()["result"]
 
@@ -24,12 +24,12 @@ class Telegram:
 
     def video(self, path: Path, caption: str = ""):
         with open(path, "rb") as f:
-            self._call("sendVideo", files={"video": f}, timeout=600, chat_id=self.chat_id,
+            self._call("sendVideo", files={"video": f}, http_timeout=600, chat_id=self.chat_id,
                        caption=caption[:1000], supports_streaming="true")
 
     def document(self, path: Path, caption: str = ""):
         with open(path, "rb") as f:
-            self._call("sendDocument", files={"document": f}, timeout=600,
+            self._call("sendDocument", files={"document": f}, http_timeout=600,
                        chat_id=self.chat_id, caption=caption[:1000])
 
     def photo(self, path: Path, caption: str = ""):
@@ -51,7 +51,7 @@ class Telegram:
         deadline = time.time() + timeout_hours * 3600
         while time.time() < deadline:
             try:
-                updates = self._call("getUpdates", offset=offset, timeout=50,
+                updates = self._call("getUpdates", offset=offset, timeout=50, http_timeout=80,
                                      allowed_updates='["callback_query"]')
             except requests.RequestException:
                 time.sleep(10)
