@@ -1,9 +1,9 @@
-name: Daily YouTube video
+name: Make video
 
 on:
   schedule:
-    - cron: "17 1 * * *"     # 06:47 IST every day (GitHub uses UTC)
-  workflow_dispatch:           # "Run workflow" button for a manual run
+    - cron: "17 1 * * *"     # 06:47 IST every day: next topic from topics.csv
+  workflow_dispatch:           # started by the Telegram bot, or by hand
     inputs:
       topic:
         description: "Topic (blank = next pending in topics.csv)"
@@ -11,16 +11,25 @@ on:
       formats:
         description: "short, long or short,long"
         required: false
-        default: "short,long"
+        default: ""
+      story_file:
+        description: "Story file in state/stories (set by the bot)"
+        required: false
+
+concurrency:
+  group: make-video            # one video run at a time; others wait in line
+  cancel-in-progress: false
 
 jobs:
   make-video:
     runs-on: ubuntu-latest
-    timeout-minutes: 350       # includes up to 5 hours waiting for your Telegram tap
+    timeout-minutes: 60
     permissions:
-      contents: write          # to mark the topic as done in topics.csv
+      contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -33,39 +42,38 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
 
-      - name: Run the agent
+      - name: Make the video and send the preview
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
           IN_TOPIC: ${{ github.event.inputs.topic }}
           IN_FORMATS: ${{ github.event.inputs.formats }}
+          IN_STORY: ${{ github.event.inputs.story_file }}
         run: |
           ARGS=()
+          if [ -n "$IN_STORY" ]; then ARGS+=(--story-file "$IN_STORY"); fi
           if [ -n "$IN_TOPIC" ]; then ARGS+=(--topic "$IN_TOPIC"); fi
           if [ -n "$IN_FORMATS" ]; then ARGS+=(--formats "$IN_FORMATS"); fi
           python -m agent.pipeline "${ARGS[@]}"
 
-      - name: Save topic progress
+      - name: Save jobs and topic progress
         if: always()
-        run: |
-          git config user.name "youtube-agent"
-          git config user.email "youtube-agent@users.noreply.github.com"
-          git add topics.csv
-          git diff --cached --quiet || (git commit -m "Update topic status" && git push)
+        run: bash scripts/save_state.sh "Video run ${{ github.run_id }}"
 
       - name: Keep the full-quality videos for 7 days
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: videos-${{ github.run_number }}
+          name: videos-${{ github.run_id }}
           path: |
             output/**/*.mp4
             output/**/*.jpg
             output/**/*.txt
             !output/**/seg_*.mp4
             !output/**/video.mp4
+            !output/**/*_preview.mp4
           retention-days: 7
+          if-no-files-found: ignore

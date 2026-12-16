@@ -47,12 +47,50 @@ Return ONLY JSON in this shape:
 }}"""
 
 
-def write_script(topic: str, fmt: str, cfg: dict) -> dict:
+STORY_PROMPT = """You turn the user's own story into a narrated Hindi YouTube video script for the
+channel "{channel}". Make: {brief}
+
+Rules:
+- Stay faithful to the story: keep its characters, events, order and message. Do not add new events,
+  claims or sources. You may simplify wording and translate into simple, warm Hindi (Devanagari).
+- Keep any Sanskrit lines exactly as written in the story.
+- Never add promises of cures, money or guaranteed results.
+- Start with a one-line hook taken from the story. End with a short, gentle request to subscribe.
+- Each scene: "narration" = 1-3 sentences; "caption" = 2-6 words of on-screen text; "visual_query" =
+  2-4 English words for stock footage matching the scene (e.g. "forest temple", "village sunrise",
+  "river boat", "sage meditation silhouette"). Avoid close-ups of people.
+
+THE STORY:
+\"\"\"{story}\"\"\"
+
+Return ONLY JSON in this shape:
+{{
+  "title": "max 90 characters, Hindi with a few English keywords{short_tag}",
+  "description": "3-6 lines in Hindi, then 5-8 hashtags. Last line exactly: इस वीडियो में AI आवाज़ का प्रयोग किया गया है।",
+  "tags": ["10 to 15 tags, Hindi and English"],
+  "thumbnail_text": "2-4 Hindi words",
+  "scenes": [{{"narration": "...", "caption": "...", "visual_query": "..."}}]
+}}"""
+
+STORY_BRIEF = {
+    "short": "a YouTube Short (vertical), 40-55 seconds, 6-8 scenes, telling the story's core",
+    "long": "a long YouTube video that tells the whole story, one scene per story beat (15-45 scenes)",
+}
+
+
+def write_script(topic: str, fmt: str, cfg: dict, story: str | None = None) -> dict:
+    short_tag = ", ending with #Shorts" if fmt == "short" else ""
+    if story:
+        prompt = STORY_PROMPT.format(channel=cfg["channel_name"], brief=STORY_BRIEF[fmt],
+                                     story=story.strip()[:12000], short_tag=short_tag)
+    else:
+        prompt = PROMPT.format(channel=cfg["channel_name"], topic=topic,
+                               brief=FORMAT_BRIEF[fmt], short_tag=short_tag)
+    return _ask_gemini(prompt, cfg)
+
+
+def _ask_gemini(prompt: str, cfg: dict) -> dict:
     key = env("GEMINI_API_KEY")
-    prompt = PROMPT.format(
-        channel=cfg["channel_name"], topic=topic, brief=FORMAT_BRIEF[fmt],
-        short_tag=", ending with #Shorts" if fmt == "short" else "",
-    )
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
            f"{cfg['gemini_model']}:generateContent")
     body = {

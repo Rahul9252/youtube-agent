@@ -18,7 +18,6 @@ background_music: "assets/music/bg.mp3"    # optional, put a royalty-free track 
 music_volume: 0.08
 
 # ---- Approval + publishing ----
-approval_timeout_hours: 5              # how long the agent waits for your Telegram tap
 upload_mode: "manual"                  # manual = agent sends files to Telegram, you upload
                                        # api    = agent uploads itself (only after API audit)
 api_privacy: "public"                  # public / unlisted / private (api mode only)
