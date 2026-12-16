@@ -4,7 +4,7 @@ Every morning this agent picks the next topic from `topics.csv` and then:
 
 1. **Writes the script** in Hindi with Gemini (free API): scenes, title, description, tags.
 2. **Records the voice-over** with edge-tts (free Microsoft Hindi voices).
-3. **Finds footage** on Pexels (free stock videos), with a generated saffron background as a fallback.
+3. **Finds footage** on Pixabay (free stock videos; Pexels too if you have an old key), with a generated saffron background as a fallback.
 4. **Edits the video** with FFmpeg: a 9:16 Short and a 16:9 long video with Hindi captions and optional music.
 5. **Makes a thumbnail** with big gold Hindi text.
 6. **Sends you a preview on Telegram** with ✅ Approve / ❌ Reject buttons.
@@ -25,7 +25,7 @@ Create a **private** repo, for example `youtube-agent`, and upload all of these 
 | Secret name | Where to get it |
 |---|---|
 | `GEMINI_API_KEY` | aistudio.google.com → **Get API key** |
-| `PEXELS_API_KEY` | pexels.com/api → sign up → **Your API key** |
+| `PIXABAY_API_KEY` | pixabay.com/api/docs → log in → the green **key** in the Parameters table |
 | `TELEGRAM_BOT_TOKEN` | In Telegram, message **@BotFather** → `/newbot` → copy the token |
 | `TELEGRAM_CHAT_ID` | Send any message to your new bot, then open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `"chat":{"id": ...}` |
 
@@ -67,7 +67,7 @@ After that it runs by itself every day at 06:47 IST.
 ```
 agent/script_writer.py  Gemini script + metadata
 agent/voice.py          edge-tts Hindi voice
-agent/visuals.py        Pexels footage / fallback backgrounds
+agent/visuals.py        Pixabay/Pexels footage / fallback backgrounds
 agent/editor.py         FFmpeg assembly + Hindi captions
 agent/thumbnail.py      thumbnail
 agent/telegram_bot.py   preview + approve/reject

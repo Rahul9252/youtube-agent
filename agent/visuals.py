@@ -65,21 +65,57 @@ def _pexels(query: str, orientation: str, w: int, key: str) -> Path | None:
     return None
 
 
+def _pixabay(query: str, orientation: str, w: int, key: str) -> Path | None:
+    out = CACHE / f"pb_{orientation}_{hashlib.md5(query.encode()).hexdigest()[:10]}.mp4"
+    if out.exists():
+        return out
+    r = requests.get(
+        "https://pixabay.com/api/videos/",
+        params={"key": key, "q": query[:100], "per_page": 10, "safesearch": "true"},
+        timeout=30,
+    )
+    if r.status_code != 200:
+        return None
+    hits = [v for v in r.json().get("hits", []) if v.get("duration", 0) >= 4]
+    random.shuffle(hits)
+    if orientation == "portrait":  # prefer vertical clips for Shorts
+        hits.sort(key=lambda v: v["videos"]["medium"]["height"] <= v["videos"]["medium"]["width"])
+    for v in hits:
+        sizes = [s for s in v["videos"].values() if s.get("url") and s.get("width")]
+        if not sizes:
+            continue
+        best = min(sizes, key=lambda s: abs(s["width"] - w))
+        data = requests.get(best["url"], timeout=120)
+        if data.ok and len(data.content) > 50_000:
+            out.write_bytes(data.content)
+            return out
+    return None
+
+
+def _stock(q: str, orient: str, w: int, keys: dict) -> Path | None:
+    """Tries Pexels first (if you have a key), then Pixabay."""
+    for name, fn in (("pexels", _pexels), ("pixabay", _pixabay)):
+        if keys.get(name):
+            try:
+                path = fn(q, orient, w, keys[name])
+                if path:
+                    return path
+            except requests.RequestException as e:
+                log(f"{name} failed for '{q}': {e}")
+    return None
+
+
 def get_visuals(scenes: list[dict], fmt_spec: dict) -> list[Path]:
     CACHE.mkdir(exist_ok=True)
-    key = env("PEXELS_API_KEY", required=False)
+    keys = {"pexels": env("PEXELS_API_KEY", required=False),
+            "pixabay": env("PIXABAY_API_KEY", required=False)}
     w, h, orient = fmt_spec["w"], fmt_spec["h"], fmt_spec["orientation"]
     used, paths = set(), []
     for i, scene in enumerate(scenes):
         q = scene.get("visual_query", "temple diya")
-        path = None
-        if key:
-            try:
-                path = _pexels(q, orient, w, key)
-                if path in used:  # avoid the same clip twice in a row
-                    path = _pexels(q + " spiritual", orient, w, key) or path
-            except requests.RequestException as e:
-                log(f"Pexels failed for '{q}': {e}")
+        path = _stock(q, orient, w, keys)
+        if path and path in used:  # avoid repeating the same clip
+            path = _stock(q + " spiritual", orient, w, keys) or path
         paths.append(path or _fallback_image(w, h, f"{q}-{i}"))
         used.add(path)
     log(f"Visuals ready: {sum(p.suffix == '.mp4' for p in paths)} stock clips, "
