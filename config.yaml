@@ -1,0 +1,25 @@
+# ---- Channel ----
+channel_name: "Vedic Rahasya"          # change to your channel name
+
+# ---- What to make each run ----
+formats: [short, long]                 # short, long, or both
+
+# ---- AI script writer (Gemini free tier) ----
+gemini_model: "gemini-3.8-flash"       # free; fallback: gemini-3.5-flash-lite
+
+# ---- Voice (edge-tts, free) ----
+voice: "hi-IN-SwaraNeural"             # female; male = hi-IN-MadhurNeural
+voice_rate: "-5%"                      # slower = calmer narration
+pause_after_scene: 0.35                # seconds of silence between scenes
+
+# ---- Look ----
+font_file: "NotoSansDevanagari-Bold.ttf"   # searched in assets/fonts, then system fonts
+background_music: "assets/music/bg.mp3"    # optional, put a royalty-free track here
+music_volume: 0.08
+
+# ---- Approval + publishing ----
+approval_timeout_hours: 5              # how long the agent waits for your Telegram tap
+upload_mode: "manual"                  # manual = agent sends files to Telegram, you upload
+                                       # api    = agent uploads itself (only after API audit)
+api_privacy: "public"                  # public / unlisted / private (api mode only)
+category_id: "27"                      # 27 = Education, 22 = People & Blogs

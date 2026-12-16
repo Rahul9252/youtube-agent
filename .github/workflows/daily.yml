@@ -1,0 +1,70 @@
+name: Daily YouTube video
+
+on:
+  schedule:
+    - cron: "17 1 * * *"     # 06:47 IST every day (GitHub uses UTC)
+  workflow_dispatch:           # "Run workflow" button for a manual run
+    inputs:
+      topic:
+        description: "Topic (blank = next pending in topics.csv)"
+        required: false
+      formats:
+        description: "short, long or short,long"
+        required: false
+        default: "short,long"
+
+jobs:
+  make-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350       # includes up to 5 hours waiting for your Telegram tap
+    permissions:
+      contents: write          # to mark the topic as done in topics.csv
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install FFmpeg and Hindi fonts
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-noto-core
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Run the agent
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          YT_TOKEN_JSON: ${{ secrets.YT_TOKEN_JSON }}
+          IN_TOPIC: ${{ github.event.inputs.topic }}
+          IN_FORMATS: ${{ github.event.inputs.formats }}
+        run: |
+          ARGS=()
+          if [ -n "$IN_TOPIC" ]; then ARGS+=(--topic "$IN_TOPIC"); fi
+          if [ -n "$IN_FORMATS" ]; then ARGS+=(--formats "$IN_FORMATS"); fi
+          python -m agent.pipeline "${ARGS[@]}"
+
+      - name: Save topic progress
+        if: always()
+        run: |
+          git config user.name "youtube-agent"
+          git config user.email "youtube-agent@users.noreply.github.com"
+          git add topics.csv
+          git diff --cached --quiet || (git commit -m "Update topic status" && git push)
+
+      - name: Keep the full-quality videos for 7 days
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos-${{ github.run_number }}
+          path: |
+            output/**/*.mp4
+            output/**/*.jpg
+            output/**/*.txt
+            !output/**/seg_*.mp4
+            !output/**/video.mp4
+          retention-days: 7

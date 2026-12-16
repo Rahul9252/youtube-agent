@@ -1,0 +1,89 @@
+"""Writes the Hindi script + YouTube metadata with Gemini (free tier)."""
+import json
+import time
+
+import requests
+
+from .common import env, log
+
+FORMAT_BRIEF = {
+    "short": (
+        "a YouTube Short (vertical), 40-55 seconds total, 6-8 scenes, "
+        "about 110-140 Hindi words in all"
+    ),
+    "long": (
+        "a long YouTube video, 5-7 minutes, 30-40 scenes, about 750-950 Hindi words, "
+        "in this order: hook, background/source, the mantra line by line with "
+        "word-by-word meaning, how it is traditionally practiced, common mistakes, summary"
+    ),
+}
+
+PROMPT = """You write scripts for a Hindi YouTube channel called "{channel}" about Vedic mantras,
+tantra traditions and spiritual practices.
+
+Topic: {topic}
+Make: {brief}
+
+Rules:
+- Narration in simple, warm Hindi (Devanagari script). Write Sanskrit mantras in Devanagari,
+  exactly as in the source text, with an accurate meaning.
+- Present practices as tradition and belief ("शास्त्रों के अनुसार", "मान्यता है"). Never promise
+  cures, money, love, success or any guaranteed result. No medical, legal or financial advice.
+  Nothing aimed at controlling or harming another person (no vashikaran, maran, black magic).
+  No fear-mongering.
+- Name the source text (e.g. ऋग्वेद 3.62.10) only when you are sure; never invent a source.
+- Start with a one-line hook. End with a short, gentle request to subscribe.
+- Each scene: "narration" = 1-3 sentences; "caption" = 2-6 words of on-screen text (Hindi, or a
+  mantra line); "visual_query" = 2-4 English words for stock footage such as "temple sunrise",
+  "diya flame", "ganga river", "meditation silhouette", "incense smoke". Avoid close-ups of people.
+
+Return ONLY JSON in this shape:
+{{
+  "title": "max 90 characters, Hindi with a few English keywords{short_tag}",
+  "description": "3-6 lines in Hindi, then 5-8 hashtags. Last line exactly: इस वीडियो में AI आवाज़ का प्रयोग किया गया है।",
+  "tags": ["10 to 15 tags, Hindi and English"],
+  "thumbnail_text": "2-4 Hindi words",
+  "scenes": [{{"narration": "...", "caption": "...", "visual_query": "..."}}]
+}}"""
+
+
+def write_script(topic: str, fmt: str, cfg: dict) -> dict:
+    key = env("GEMINI_API_KEY")
+    prompt = PROMPT.format(
+        channel=cfg["channel_name"], topic=topic, brief=FORMAT_BRIEF[fmt],
+        short_tag=", ending with #Shorts" if fmt == "short" else "",
+    )
+    url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
+           f"{cfg['gemini_model']}:generateContent")
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8},
+    }
+    for attempt in range(5):
+        r = requests.post(url, params={"key": key}, json=body, timeout=180)
+        if r.status_code in (429, 500, 502, 503):
+            wait = 20 * (attempt + 1)
+            log(f"Gemini busy ({r.status_code}), retrying in {wait}s")
+            time.sleep(wait)
+            continue
+        r.raise_for_status()
+        text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        script = json.loads(text)
+        validate(script)
+        log(f"Script ready: {script['title']} ({len(script['scenes'])} scenes)")
+        return script
+    raise RuntimeError("Gemini did not respond after 5 tries")
+
+
+def validate(script: dict) -> None:
+    for field in ("title", "description", "tags", "thumbnail_text", "scenes"):
+        if field not in script:
+            raise ValueError(f"Script is missing '{field}'")
+    if not script["scenes"]:
+        raise ValueError("Script has no scenes")
+    for i, s in enumerate(script["scenes"]):
+        if not s.get("narration", "").strip():
+            raise ValueError(f"Scene {i + 1} has no narration")
+        s.setdefault("caption", "")
+        s.setdefault("visual_query", "temple diya")
+    script["title"] = script["title"][:100]
