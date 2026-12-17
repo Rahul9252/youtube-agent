@@ -65,18 +65,24 @@ def _pexels(query: str, orientation: str, w: int, key: str) -> Path | None:
     return None
 
 
+SAFE_QUERIES = ["hindu temple", "diya lamp", "ganga aarti", "incense smoke", "temple bells",
+                "himalaya sunrise", "river sunrise", "lotus flower", "candle flame", "sunrise clouds"]
+
+
 def _pixabay(query: str, orientation: str, w: int, key: str) -> Path | None:
     out = CACHE / f"pb_{orientation}_{hashlib.md5(query.encode()).hexdigest()[:10]}.mp4"
     if out.exists():
         return out
-    r = requests.get(
-        "https://pixabay.com/api/videos/",
-        params={"key": key, "q": query[:100], "per_page": 10, "safesearch": "true"},
-        timeout=30,
-    )
-    if r.status_code != 200:
-        return None
-    hits = [v for v in r.json().get("hits", []) if v.get("duration", 0) >= 4]
+    hits = []
+    for category in ("religion", None):  # religion category first, then everything
+        params = {"key": key, "q": query[:100], "per_page": 15, "safesearch": "true"}
+        if category:
+            params["category"] = category
+        r = requests.get("https://pixabay.com/api/videos/", params=params, timeout=30)
+        if r.status_code == 200:
+            hits = [v for v in r.json().get("hits", []) if v.get("duration", 0) >= 4]
+        if hits:
+            break
     random.shuffle(hits)
     if orientation == "portrait":  # prefer vertical clips for Shorts
         hits.sort(key=lambda v: v["videos"]["medium"]["height"] <= v["videos"]["medium"]["width"])
@@ -115,7 +121,9 @@ def get_visuals(scenes: list[dict], fmt_spec: dict) -> list[Path]:
         q = scene.get("visual_query", "temple diya")
         path = _stock(q, orient, w, keys)
         if path and path in used:  # avoid repeating the same clip
-            path = _stock(q + " spiritual", orient, w, keys) or path
+            path = _stock(q + " india", orient, w, keys) or path
+        if not path and any(keys.values()):  # nothing found: use a safe temple/diya/river clip
+            path = _stock(SAFE_QUERIES[i % len(SAFE_QUERIES)], orient, w, keys)
         paths.append(path or _fallback_image(w, h, f"{q}-{i}"))
         used.add(path)
     log(f"Visuals ready: {sum(p.suffix == '.mp4' for p in paths)} stock clips, "

@@ -1,5 +1,6 @@
 """Small Telegram Bot API client used by the video maker and by the command bot."""
 import json
+import time
 from pathlib import Path
 
 import requests
@@ -14,7 +15,18 @@ class Telegram:
         self.api = f"https://api.telegram.org/bot{self.token}"
 
     def _call(self, method: str, files=None, http_timeout=120, **data):
-        r = requests.post(f"{self.api}/{method}", data=data, files=files, timeout=http_timeout)
+        for attempt in range(3):  # Telegram sometimes drops the connection
+            try:
+                if files:
+                    for f in files.values():
+                        f.seek(0)
+                r = requests.post(f"{self.api}/{method}", data=data, files=files,
+                                  timeout=http_timeout)
+                break
+            except (requests.ConnectionError, requests.Timeout):
+                if attempt == 2:
+                    raise
+                time.sleep(5 * (attempt + 1))
         r.raise_for_status()
         return r.json()["result"]
 

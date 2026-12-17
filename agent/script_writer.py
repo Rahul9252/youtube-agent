@@ -34,8 +34,11 @@ Rules:
 - Name the source text (e.g. ऋग्वेद 3.62.10) only when you are sure; never invent a source.
 - Start with a one-line hook. End with a short, gentle request to subscribe.
 - Each scene: "narration" = 1-3 sentences; "caption" = 2-6 words of on-screen text (Hindi, or a
-  mantra line); "visual_query" = 2-4 English words for stock footage such as "temple sunrise",
-  "diya flame", "ganga river", "meditation silhouette", "incense smoke". Avoid close-ups of people.
+  mantra line); "visual_query" = 2-4 concrete
+  English words for Indian stock footage of things a camera can film, e.g. "hindu temple", "diya lamp",
+  "ganga ghat aarti", "incense smoke", "himalaya sunrise", "sadhu meditation", "temple bells",
+  "river sunrise", "forest ashram", "fire yajna". Never abstract words like "divine light", "energy",
+  "soul", "universe", "spiritual power". Avoid close-ups of people.
 
 Return ONLY JSON in this shape:
 {{
@@ -56,9 +59,11 @@ Rules:
 - Keep any Sanskrit lines exactly as written in the story.
 - Never add promises of cures, money or guaranteed results.
 - Start with a one-line hook taken from the story. End with a short, gentle request to subscribe.
-- Each scene: "narration" = 1-3 sentences; "caption" = 2-6 words of on-screen text; "visual_query" =
-  2-4 English words for stock footage matching the scene (e.g. "forest temple", "village sunrise",
-  "river boat", "sage meditation silhouette"). Avoid close-ups of people.
+- Each scene: "narration" = 1-3 sentences; "caption" = 2-6 words of on-screen text; "visual_query" = 2-4 concrete
+  English words for Indian stock footage of things a camera can film, e.g. "hindu temple", "diya lamp",
+  "ganga ghat aarti", "incense smoke", "himalaya sunrise", "sadhu meditation", "temple bells",
+  "river sunrise", "forest ashram", "fire yajna". Never abstract words like "divine light", "energy",
+  "soul", "universe", "spiritual power". Avoid close-ups of people.
 
 THE STORY:
 \"\"\"{story}\"\"\"
@@ -93,24 +98,32 @@ def _ask_gemini(prompt: str, cfg: dict) -> dict:
     key = env("GEMINI_API_KEY")
     url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
            f"{cfg['gemini_model']}:generateContent")
-    body = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8},
-    }
-    for attempt in range(5):
-        r = requests.post(url, params={"key": key}, json=body, timeout=180)
-        if r.status_code in (429, 500, 502, 503):
+    gen = {"responseMimeType": "application/json", "temperature": 0.8,
+           "thinkingConfig": {"thinkingLevel": "low"}}  # less thinking = faster long scripts
+    for attempt in range(6):
+        body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": gen}
+        try:
+            r = requests.post(url, params={"key": key}, json=body, timeout=420)
+        except (requests.Timeout, requests.ConnectionError) as e:
+            log(f"Gemini timed out / dropped ({type(e).__name__}), retrying in 15s")
+            time.sleep(15)
+            continue
+        if r.status_code == 400 and "thinking" in r.text.lower() and "thinkingConfig" in gen:
+            gen = {k: v for k, v in gen.items() if k != "thinkingConfig"}  # model doesn't support it
+            continue
+        if r.status_code in (429, 500, 502, 503, 504):
             wait = 20 * (attempt + 1)
             log(f"Gemini busy ({r.status_code}), retrying in {wait}s")
             time.sleep(wait)
             continue
         r.raise_for_status()
-        text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
         script = json.loads(text)
         validate(script)
         log(f"Script ready: {script['title']} ({len(script['scenes'])} scenes)")
         return script
-    raise RuntimeError("Gemini did not respond after 5 tries")
+    raise RuntimeError("Gemini did not respond after 6 tries")
 
 
 def validate(script: dict) -> None:
