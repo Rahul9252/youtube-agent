@@ -102,6 +102,9 @@ def send_for_review(tg, job: dict, topic: str, from_list: bool) -> None:
         "artifact": f"videos-{run_id}",
         "video_name": job["video"].name, "thumb_name": job["thumb"].name,
     })
+    if os.environ.get("GITHUB_ACTIONS"):  # save now, so the buttons work right away
+        import subprocess
+        subprocess.run(["bash", "scripts/save_state.sh", f"Preview {jid}"], cwd=ROOT, check=False)
 
 
 def main() -> None:

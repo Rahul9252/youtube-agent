@@ -110,13 +110,17 @@ class Bot:
             return
         action, _, jid = cq.get("data", "").partition(":")
         path = JOBS / f"{jid}.json"
+        if not path.exists():  # keep the buttons so you can tap again later
+            self.tg.quiet("answerCallbackQuery", callback_query_id=cq["id"],
+                          text="Not ready yet — tap again in a few minutes.", show_alert="true")
+            self.tg.message("⏳ That video isn't saved yet (or its run was cancelled). "
+                            "Tap the button again in a few minutes.",
+                            reply_to_message_id=msg.get("message_id"))
+            return
         self.tg.quiet("answerCallbackQuery", callback_query_id=cq["id"],
                       text="Working on it…")
         self.tg.quiet("editMessageReplyMarkup", chat_id=self.tg.chat_id,
                       message_id=msg.get("message_id"), reply_markup='{"inline_keyboard":[]}')
-        if not path.exists():
-            self.tg.message("I can't find that video any more.")
-            return
         job = json.loads(path.read_text(encoding="utf-8"))
         if job["status"] != "pending":
             self.tg.message(f"Already {job['status']}: {job['meta']['title']}")
