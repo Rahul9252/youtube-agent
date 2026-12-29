@@ -24,7 +24,8 @@ def _client():
     return build("youtube", "v3", credentials=creds, cache_discovery=False)
 
 
-def upload(video: Path, meta: dict, cfg: dict, thumbnail: Path | None = None) -> str:
+def upload(video: Path, meta: dict, cfg: dict, thumbnail: Path | None = None,
+           kids: bool = False) -> str:
     yt = _client()
     body = {
         "snippet": {
@@ -37,7 +38,7 @@ def upload(video: Path, meta: dict, cfg: dict, thumbnail: Path | None = None) ->
         },
         "status": {
             "privacyStatus": cfg.get("api_privacy", "public"),
-            "selfDeclaredMadeForKids": False,
+            "selfDeclaredMadeForKids": kids,
             "containsSyntheticMedia": True,  # YouTube's AI/altered-content disclosure
         },
     }

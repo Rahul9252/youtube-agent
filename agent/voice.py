@@ -7,8 +7,8 @@ import edge_tts
 from .common import duration, log, run
 
 
-async def _speak(text: str, voice: str, rate: str, out: Path) -> None:
-    await edge_tts.Communicate(text, voice, rate=rate).save(str(out))
+async def _speak(text: str, voice: str, rate: str, out: Path, pitch: str = "+0Hz") -> None:
+    await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(str(out))
 
 
 def make_voice(scenes: list[dict], cfg: dict, work: Path) -> list[Path]:
@@ -20,7 +20,8 @@ def make_voice(scenes: list[dict], cfg: dict, work: Path) -> list[Path]:
         wav = work / f"scene_{i:02d}.wav"
         for attempt in range(3):
             try:
-                asyncio.run(_speak(scene["narration"], cfg["voice"], cfg["voice_rate"], mp3))
+                asyncio.run(_speak(scene["narration"], cfg["voice"], cfg["voice_rate"], mp3,
+                                   cfg.get("voice_pitch", "+0Hz")))
                 break
             except Exception as e:  # network hiccups
                 if attempt == 2:

@@ -13,6 +13,7 @@ CACHE = ROOT / ".cache"
 FORMATS = {
     "short": {"w": 1080, "h": 1920, "orientation": "portrait"},
     "long": {"w": 1920, "h": 1080, "orientation": "landscape"},
+    "kids": {"w": 1080, "h": 1920, "orientation": "portrait"},
 }
 
 SYSTEM_FONT_DIRS = [

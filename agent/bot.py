@@ -5,6 +5,8 @@ Commands (only from your TELEGRAM_CHAT_ID):
   /long [topic]    make a long video
   /both [topic]    make both
   /story <text>    make a long video from your story   (/storyshort for a Short)
+  /kids [story]    make a kids Short  (no story = next in the kids list)
+  /kidstopics      show the next kids stories
   /add <topic>     add a topic to the daily list
   /topics          show the next pending topics
   /status          show videos waiting for your approval
@@ -25,7 +27,7 @@ from pathlib import Path
 import requests
 
 from .common import ROOT, load_config, log, save_json
-from .pipeline import JOBS, TOPICS, set_status
+from .pipeline import JOBS, KIDS_TOPICS, ROOT as _R, TOPICS, set_status
 from .telegram_bot import Telegram
 
 STORIES = ROOT / "state" / "stories"
@@ -43,8 +45,8 @@ def gh(method: str, path: str, **kw) -> requests.Response:
     return r
 
 
-def read_topics() -> list[dict]:
-    with open(TOPICS, encoding="utf-8") as f:
+def read_topics(path: Path = TOPICS) -> list[dict]:
+    with open(path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -71,6 +73,15 @@ class Bot:
             what = arg or "the next topic in your list"
             self.tg.message(f"⏳ Making {cmd} video(s) for: {what}\n"
                             "Preview arrives in about 5–15 minutes.")
+        elif cmd == "kids":
+            self.dispatches.append({"topic": arg, "formats": "kids"})
+            self.tg.message(f"🧒 Making a kids Short: {arg or 'next story in the kids list'}\n"
+                            "Preview arrives in about 5–15 minutes.")
+        elif cmd == "kidstopics":
+            pending = [r["topic"] for r in read_topics(KIDS_TOPICS) if r["status"] == "pending"]
+            lines = "\n".join(f"{i + 1}. {t}" for i, t in enumerate(pending[:15]))
+            self.tg.message(f"Next kids stories ({len(pending)} pending):\n"
+                            f"{lines or '— list finished, Gemini will pick new stories'}")
         elif cmd in ("story", "storyshort"):
             if len(arg) < 40:
                 self.tg.message("Send it like this:\n/story <your full story in one message>")
@@ -126,17 +137,18 @@ class Bot:
             self.tg.message(f"Already {job['status']}: {job['meta']['title']}")
             return
 
+        tfile = _R / job.get("topics_file", "topics.csv")
         if action == "approve":
             self.publish(job)
             job["status"] = "approved"
             if job.get("from_list"):
-                set_status(job["topic"], "done")
+                set_status(job["topic"], "done", tfile)
         else:
             job["status"] = "rejected"
             if job.get("from_list"):
-                rows = {r["topic"]: r["status"] for r in read_topics()}
+                rows = {r["topic"]: r["status"] for r in read_topics(tfile)}
                 if rows.get(job["topic"]) == "review":
-                    set_status(job["topic"], "rejected")
+                    set_status(job["topic"], "rejected", tfile)
             self.tg.message(f"❌ Rejected: {job['meta']['title']}\n"
                             "Send /short or /long with a topic to make a new one.")
         save_json(path, job)
@@ -147,14 +159,18 @@ class Bot:
             from .uploader import upload
             with tempfile.TemporaryDirectory() as tmp:
                 video, thumb = self.download_artifact(job, Path(tmp))
-                vid = upload(video, job["meta"], self.cfg, thumb if job["fmt"] == "long" else None)
+                vid = upload(video, job["meta"], self.cfg, thumb if job["fmt"] == "long" else None,
+                             kids=job.get("kids", False))
             self.tg.message(f"🎉 Published: https://youtu.be/{vid}")
             return
         quality = ("" if job.get("full_quality") else
                    f"\nFull 1080p file (7 days): {job.get('run_url')} → Artifacts")
         self.tg.message(f"✅ Approved! Save the video above ⬆️ and upload it in YouTube Studio.{quality}",
                         reply_to_message_id=job["video_msg_id"])
-        self.tg.message(job["text"] + "\n⚠️ In YouTube Studio set 'Altered or synthetic content' = Yes.")
+        kids_note = ("\n🧒 Upload to your KIDS channel and set Audience = 'Yes, it's made for kids'."
+                     if job.get("kids") else "")
+        self.tg.message(job["text"] + "\n⚠️ In YouTube Studio set 'Altered or synthetic content' = Yes."
+                        + kids_note)
 
     def download_artifact(self, job: dict, folder: Path) -> tuple[Path, Path | None]:
         arts = gh("GET", f"/actions/artifacts?name={job['artifact']}").json()["artifacts"]

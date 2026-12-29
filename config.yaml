@@ -22,3 +22,10 @@ upload_mode: "manual"                  # manual = agent sends files to Telegram,
                                        # api    = agent uploads itself (only after API audit)
 api_privacy: "public"                  # public / unlisted / private (api mode only)
 category_id: "27"                      # 27 = Education, 22 = People & Blogs
+
+# ---- Kids channel: one extra Short every day (Vedic & Puranic stories) ----
+kids:
+  enabled: true
+  voice: "hi-IN-SwaraNeural"
+  voice_rate: "+3%"                    # a little livelier
+  voice_pitch: "+6Hz"                  # a little brighter

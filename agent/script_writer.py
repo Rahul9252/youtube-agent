@@ -83,6 +83,45 @@ STORY_BRIEF = {
 }
 
 
+KIDS_PROMPT = """You write a YouTube Short for a Hindi kids channel (ages 4-10) that tells
+Vedic and Puranic stories.
+
+Story: {topic}
+
+Rules:
+- 45-55 seconds, 7-9 scenes, about 120-140 words of very simple, warm Hindi (Devanagari), like a
+  loving grandparent telling a bedtime story. Short sentences. Explain any hard word.
+- Stay true to the traditional story, but keep it gentle: no violence, gore, fear or death
+  described in detail; say it softly ("राक्षस भाग गया") if the story needs it.
+- Start with "बच्चों, क्या आप जानते हो..." or a similar friendly hook.
+- End with one clear lesson starting with "सीख:".
+- Do NOT ask viewers to subscribe, like, comment or click anything (kids' content rules).
+- Each scene: "narration" = 1-2 short sentences; "caption" = 2-5 simple Hindi words;
+  "visual_query" = 2-4 concrete English words for colourful stock footage a camera can film
+  (e.g. "monkey tree", "elephant river", "sunrise sky", "flute grass", "butter pot", "cows village",
+  "squirrel stones", "fish ocean", "lotus pond", "kids temple"). Never abstract words.
+{avoid}
+Return ONLY JSON in this shape:
+{{
+  "title": "max 80 characters, Hindi + English, ending with #Shorts",
+  "description": "2-4 simple lines in Hindi about the story and its lesson, then 4-6 hashtags such as #KidsStories #HindiKahani. Last line exactly: इस वीडियो में AI आवाज़ का प्रयोग किया गया है।",
+  "tags": ["10 to 15 tags, Hindi and English, kids story related"],
+  "thumbnail_text": "2-4 Hindi words",
+  "scenes": [{{"narration": "...", "caption": "...", "visual_query": "..."}}]
+}}"""
+
+
+def write_kids_script(topic: str | None, cfg: dict, done: list[str]) -> dict:
+    """topic=None lets Gemini pick a new classic story that isn't in `done`."""
+    if topic:
+        avoid = ""
+    else:
+        topic = "Choose one well-known Vedic, Upanishad or Puranic story that children love."
+        avoid = ("- Do not use any of these already-made stories: " + "; ".join(done[-80:])
+                 + "\n- Put the story's name in the title.\n")
+    return _ask_gemini(KIDS_PROMPT.format(topic=topic, avoid=avoid), cfg)
+
+
 def write_script(topic: str, fmt: str, cfg: dict, story: str | None = None) -> dict:
     short_tag = ", ending with #Shorts" if fmt == "short" else ""
     if story:

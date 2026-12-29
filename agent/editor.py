@@ -34,8 +34,11 @@ def _chunks(text: str, max_chars: int) -> list[str]:
 
 
 def build_ass(scenes: list[dict], fmt: str, w: int, h: int, pad: float, font_name: str) -> str:
-    short = fmt == "short"
+    short = fmt in ("short", "kids")
+    kids = fmt == "kids"
     cap_size, sub_size = (92, 70) if short else (76, 52)
+    cap_col, cap_out = ("&H0000F0FF", "&H00802010") if kids else ("&H0040C8FF", "&H00101010")
+    sub_out = "&H00701060" if kids else "&H00000000"   # kids: yellow captions, purple outline
     cap_margin, sub_margin = (300, 430) if short else (90, 80)
     max_chars = 26 if short else 48
     lines = [
@@ -45,9 +48,9 @@ def build_ass(scenes: list[dict], fmt: str, w: int, h: int, pad: float, font_nam
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, "
         "Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Caption,{font_name},{cap_size},&H0040C8FF,&H000000FF,&H00101010,&H80000000,"
+        f"Style: Caption,{font_name},{cap_size},{cap_col},&H000000FF,{cap_out},&H80000000,"
         f"-1,0,0,0,100,100,0,0,1,5,2,8,80,80,{cap_margin},1",
-        f"Style: Sub,{font_name},{sub_size},&H00FFFFFF,&H000000FF,&H00000000,&H80000000,"
+        f"Style: Sub,{font_name},{sub_size},&H00FFFFFF,&H000000FF,{sub_out},&H80000000,"
         f"-1,0,0,0,100,100,0,0,1,4,1,2,80,80,{sub_margin},1",
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",

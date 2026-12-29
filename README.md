@@ -61,10 +61,18 @@ A video run also happens by itself every day at 06:47 IST.
 | `/long [topic]` | Make a long video |
 | `/both [topic]` | Make both |
 | `/story <text>` | Long video from your own story (`/storyshort` for a Short) |
+| `/kids [story]` | Make a kids Short (no story = next in `kids_topics.csv`) |
+| `/kidstopics` | Show the next kids stories |
 | `/add <topic>` | Add a topic to the daily list |
 | `/topics` | Show the next topics |
 | `/status` | Show videos waiting for approval |
 | ✅ / ❌ | Approve or reject a preview |
+
+## Kids Shorts
+Every daily run also makes one kids Short: a Vedic or Puranic story in simple Hindi with a lesson at the end.
+- Stories come from `kids_topics.csv`. When it runs out, Gemini picks new classic stories without repeats.
+- Upload them to a separate kids channel and set **Audience → Yes, it's made for kids**.
+- Turn it off with `kids: enabled: false` in `config.yaml`.
 
 ## Everyday use
 - **Topics list:** `topics.csv`. Statuses: `pending` → `review` (made, waiting for you) → `done` or `rejected`.
