@@ -105,7 +105,7 @@ def send_for_review(tg, job: dict, topic: str, from_list: bool,
     jid = f"{run_id}-{job['fmt']}"
     preview = small_copy(job["video"], job["video"].with_name(job["video"].stem + "_preview.mp4"))
     kids = job["fmt"] == "kids"
-    label = "🧒 KIDS SHORT → upload to your kids channel" if kids else f"{job['fmt'].upper()} preview"
+    label = "🧒 KIDS SHORT → same channel, set Made for kids = Yes" if kids else f"{job['fmt'].upper()} preview"
     vmsg = tg.video(preview, f"{label}\n{job['script']['title']}")
     tg.photo(job["thumb"], "Thumbnail")
     tg.buttons(jid, f"Approve this {'kids Short' if kids else job['fmt'] + ' video'}?\n\n"

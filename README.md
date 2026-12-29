@@ -71,7 +71,7 @@ A video run also happens by itself every day at 06:47 IST.
 ## Kids Shorts
 Every daily run also makes one kids Short: a Vedic or Puranic story in simple Hindi with a lesson at the end.
 - Stories come from `kids_topics.csv`. When it runs out, Gemini picks new classic stories without repeats.
-- Upload them to a separate kids channel and set **Audience → Yes, it's made for kids**.
+- Upload them to the same channel and set **Audience → Yes, it's made for kids** on each one. (Channel setting: Audience → "I want to review this setting for every video".)
 - Turn it off with `kids: enabled: false` in `config.yaml`.
 
 ## Everyday use

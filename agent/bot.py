@@ -167,7 +167,7 @@ class Bot:
                    f"\nFull 1080p file (7 days): {job.get('run_url')} → Artifacts")
         self.tg.message(f"✅ Approved! Save the video above ⬆️ and upload it in YouTube Studio.{quality}",
                         reply_to_message_id=job["video_msg_id"])
-        kids_note = ("\n🧒 Upload to your KIDS channel and set Audience = 'Yes, it's made for kids'."
+        kids_note = ("\n🧒 Kids Short: when uploading, set Audience = 'Yes, it's made for kids'."
                      if job.get("kids") else "")
         self.tg.message(job["text"] + "\n⚠️ In YouTube Studio set 'Altered or synthetic content' = Yes."
                         + kids_note)
